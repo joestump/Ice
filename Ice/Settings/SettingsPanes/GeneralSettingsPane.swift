@@ -10,6 +10,7 @@ struct GeneralSettingsPane: View {
     @EnvironmentObject var appState: AppState
     @ObservedObject var settings: GeneralSettings
     @State private var isImportingCustomIceIcon = false
+    @State private var isPresentingGlyphPicker = false
     @State private var isPresentingError = false
     @State private var presentedError: LocalizedErrorWrapper?
     @State private var isApplyingItemSpacingOffset = false
@@ -93,6 +94,14 @@ struct GeneralSettingsPane: View {
                     }
                     .tag(imageSet)
                 }
+                if let lastNerdFontIceIcon = settings.lastNerdFontIceIcon {
+                    Button {
+                        settings.iceIcon = lastNerdFontIceIcon
+                    } label: {
+                        iceIconMenuItem(for: lastNerdFontIceIcon)
+                    }
+                    .tag(lastNerdFontIceIcon)
+                }
                 if let lastCustomIceIcon = settings.lastCustomIceIcon {
                     Button {
                         settings.iceIcon = lastCustomIceIcon
@@ -107,6 +116,11 @@ struct GeneralSettingsPane: View {
 
             Divider()
 
+            if nerdFontName != nil {
+                Button("Choose Nerd Font glyph…") {
+                    isPresentingGlyphPicker = true
+                }
+            }
             Button("Choose image…") {
                 isImportingCustomIceIcon = true
             }
@@ -114,6 +128,19 @@ struct GeneralSettingsPane: View {
             iceIconMenuItem(for: settings.iceIcon)
         }
         .annotation("Choose a custom icon to show in the menu bar.")
+        .annotation(spacing: 10) {
+            if nerdFontName == nil {
+                CalloutBox(
+                    "Tip: Install a [Nerd Font](https://www.nerdfonts.com) to choose from thousands more icons.",
+                    systemImage: "lightbulb"
+                )
+            }
+        }
+        .sheet(isPresented: $isPresentingGlyphPicker) {
+            if let nerdFontName {
+                glyphPicker(fontName: nerdFontName)
+            }
+        }
         .fileImporter(
             isPresented: $isImportingCustomIceIcon,
             allowedContentTypes: [.image]
@@ -149,6 +176,36 @@ struct GeneralSettingsPane: View {
                     )
                     .padding(.trailing, 50)
                 }
+        }
+    }
+
+    /// The PostScript name of the Nerd Font to draw glyphs from, or `nil`
+    /// if no Nerd Font is installed.
+    private var nerdFontName: String? {
+        NerdFont.preferredFontName
+    }
+
+    /// Returns a glyph picker that starts on the current Ice icon's glyphs,
+    /// and sets the Ice icon when the user commits a choice.
+    private func glyphPicker(fontName: String) -> some View {
+        var initialHidden: String?
+        var initialVisible: String?
+        if case .glyph(let character, _) = settings.iceIcon.hidden {
+            initialHidden = character
+        }
+        if case .glyph(let character, _) = settings.iceIcon.visible {
+            initialVisible = character
+        }
+        return NerdFontGlyphPicker(
+            fontName: fontName,
+            initialHidden: initialHidden,
+            initialVisible: initialVisible
+        ) { hidden, visible in
+            settings.iceIcon = ControlItemImageSet(
+                name: .nerdFont,
+                hidden: .glyph(hidden, fontName: fontName),
+                visible: .glyph(visible, fontName: fontName)
+            )
         }
     }
 

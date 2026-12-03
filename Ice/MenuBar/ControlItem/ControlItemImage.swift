@@ -15,6 +15,8 @@ enum ControlItemImage: Codable, Hashable {
     case catalog(_ name: String)
     /// An image stored as data.
     case data(_ data: Data)
+    /// A glyph drawn from a Nerd Font, identified by its PostScript name.
+    case glyph(_ character: String, fontName: String)
 
     /// A Cocoa representation of this image.
     @MainActor
@@ -42,6 +44,8 @@ enum ControlItemImage: Codable, Hashable {
             let image = NSImage(data: data)
             image?.isTemplate = appState.settings.general.customIceIconIsTemplate
             return image
+        case .glyph(let character, let fontName):
+            return NerdFont.image(character: character, fontName: fontName)
         }
     }
 }
