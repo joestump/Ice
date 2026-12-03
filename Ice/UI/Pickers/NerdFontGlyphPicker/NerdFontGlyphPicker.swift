@@ -109,9 +109,6 @@ struct NerdFontGlyphPicker: View {
                     .foregroundStyle(.secondary)
             }
         }
-        Text("\(filteredGlyphs.count) of \(glyphs.count) glyphs from \(fontName)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 
     private func glyphCell(for glyph: NerdFont.Glyph) -> some View {
@@ -153,11 +150,7 @@ struct NerdFontGlyphPicker: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            Text(selectedGlyph.map { "\($0.name)  U+\($0.hexCode)" } ?? "No glyph selected")
-                .font(.callout.monospaced())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            selectedGlyphPreview
             Spacer()
             Button("Cancel", role: .cancel) {
                 dismiss()
@@ -168,6 +161,37 @@ struct NerdFontGlyphPicker: View {
             }
             .keyboardShortcut(.defaultAction)
             .disabled(hiddenCharacter == nil)
+        }
+    }
+
+    /// The selected glyph, drawn as it will appear in the menu bar.
+    @ViewBuilder
+    private var selectedGlyphPreview: some View {
+        if let selectedGlyph {
+            glyphPreviewContents(for: selectedGlyph)
+                .frame(width: 40, height: 24)
+                .background {
+                    RoundedRectangle(cornerRadius: 6, style: .circular)
+                        .fill(.quinary)
+                }
+                .help("\(selectedGlyph.name)  U+\(selectedGlyph.hexCode)")
+                .accessibilityLabel(selectedGlyph.name)
+        } else {
+            Text("No glyph selected")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The image of a glyph, or a clear placeholder if the glyph has no visible ink.
+    ///
+    /// Glyphs such as `nf-cod-blank` are intentionally empty, so a selection that
+    /// draws nothing must still read as a selection rather than as nothing chosen.
+    @ViewBuilder
+    private func glyphPreviewContents(for glyph: NerdFont.Glyph) -> some View {
+        if let image = NerdFont.image(character: glyph.character, fontName: fontName) {
+            Image(nsImage: image)
+        } else {
+            Color.clear
         }
     }
 
