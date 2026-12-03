@@ -122,8 +122,11 @@ final class MenuBarItemManager: ObservableObject {
     /// items is being moved.
     private var itemMoveCount = 0
 
-    /// A Boolean value that indicates whether a mouse button is down,
-    /// as last seen by the mouse event monitor.
+    /// The last mouse button state the event monitor saw.
+    ///
+    /// Cleared whenever the system reports no pressed buttons, since a mouse-up
+    /// consumed by a tracking loop in one of Ice's own windows never reaches
+    /// the monitor.
     private var lastSeenMouseButtonDown = false
 
     /// A Boolean value that indicates whether a mouse button is down.
@@ -223,10 +226,11 @@ final class MenuBarItemManager: ObservableObject {
                 lastMouseMoveStartDate = .now
             case .leftMouseDown, .rightMouseDown, .otherMouseDown:
                 lastSeenMouseButtonDown = true
-            case .leftMouseUp, .rightMouseUp, .otherMouseUp:
-                lastSeenMouseButtonDown = false
             default:
                 break
+            }
+            if NSEvent.pressedMouseButtons == 0 {
+                lastSeenMouseButtonDown = false
             }
         }
         .store(in: &c)
