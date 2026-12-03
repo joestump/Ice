@@ -9,6 +9,7 @@ import SwiftUI
 struct GeneralSettingsPane: View {
     @EnvironmentObject var appState: AppState
     @State private var isImportingCustomIceIcon = false
+    @State private var isPresentingGlyphPicker = false
     @State private var isPresentingError = false
     @State private var presentedError: LocalizedErrorWrapper?
     @State private var isApplyingOffset = false
@@ -128,6 +129,14 @@ struct GeneralSettingsPane: View {
                         }
                         .tag(imageSet)
                     }
+                    if let lastNerdFontIceIcon = manager.lastNerdFontIceIcon {
+                        Button {
+                            manager.iceIcon = lastNerdFontIceIcon
+                        } label: {
+                            menuItem(for: lastNerdFontIceIcon)
+                        }
+                        .tag(lastNerdFontIceIcon)
+                    }
                     if let lastCustomIceIcon = manager.lastCustomIceIcon {
                         Button {
                             manager.iceIcon = lastCustomIceIcon
@@ -142,6 +151,11 @@ struct GeneralSettingsPane: View {
 
                 Divider()
 
+                if nerdFontName != nil {
+                    Button("Choose Nerd Font glyph…") {
+                        isPresentingGlyphPicker = true
+                    }
+                }
                 Button("Choose image…") {
                     isImportingCustomIceIcon = true
                 }
@@ -149,6 +163,16 @@ struct GeneralSettingsPane: View {
                 menuItem(for: manager.iceIcon)
             }
             .annotation("Choose a custom icon to show in the menu bar")
+            .annotation(spacing: 10, font: .callout.bold()) {
+                if nerdFontName == nil {
+                    nerdFontTip
+                }
+            }
+            .sheet(isPresented: $isPresentingGlyphPicker) {
+                if let nerdFontName {
+                    glyphPicker(fontName: nerdFontName)
+                }
+            }
             .fileImporter(
                 isPresented: $isImportingCustomIceIcon,
                 allowedContentTypes: [.image]
@@ -170,6 +194,46 @@ struct GeneralSettingsPane: View {
                 Toggle("Apply system theme to icon", isOn: manager.bindings.customIceIconIsTemplate)
                     .annotation("Display the icon as a monochrome image matching the system appearance")
             }
+        }
+    }
+
+    /// The PostScript name of the Nerd Font to draw glyphs from, or `nil`
+    /// if no Nerd Font is installed.
+    private var nerdFontName: String? {
+        NerdFont.preferredFontName
+    }
+
+    @ViewBuilder
+    private var nerdFontTip: some View {
+        IceGroupBox {
+            Label {
+                Text("Tip: Install a [Nerd Font](https://www.nerdfonts.com) to choose from thousands more icons.")
+            } icon: {
+                Image(systemName: "lightbulb")
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func glyphPicker(fontName: String) -> some View {
+        var initialHidden: String?
+        var initialVisible: String?
+        if case .glyph(let character, _) = manager.iceIcon.hidden {
+            initialHidden = character
+        }
+        if case .glyph(let character, _) = manager.iceIcon.visible {
+            initialVisible = character
+        }
+        return NerdFontGlyphPicker(
+            fontName: fontName,
+            initialHidden: initialHidden,
+            initialVisible: initialVisible
+        ) { hidden, visible in
+            manager.iceIcon = ControlItemImageSet(
+                name: .nerdFont,
+                hidden: .glyph(hidden, fontName: fontName),
+                visible: .glyph(visible, fontName: fontName)
+            )
         }
     }
 

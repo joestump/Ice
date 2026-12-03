@@ -16,6 +16,7 @@ struct ControlItemImageSet: Codable, Hashable, Identifiable {
         case iceCube = "Ice Cube"
         case sunglasses = "Sunglasses"
         case custom = "Custom"
+        case nerdFont = "Nerd Font"
     }
 
     let name: Name

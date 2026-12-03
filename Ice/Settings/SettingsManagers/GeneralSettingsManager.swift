@@ -19,6 +19,9 @@ final class GeneralSettingsManager: ObservableObject {
     /// The last user-selected custom Ice icon.
     @Published var lastCustomIceIcon: ControlItemImageSet?
 
+    /// The last user-selected Nerd Font Ice icon.
+    @Published var lastNerdFontIceIcon: ControlItemImageSet?
+
     /// A Boolean value that indicates whether custom Ice icons
     /// should be rendered as template images.
     @Published var customIceIconIsTemplate = false
@@ -108,9 +111,20 @@ final class GeneralSettingsManager: ObservableObject {
             } catch {
                 Logger.generalSettingsManager.error("Error decoding Ice icon: \(error)")
             }
-            if case .custom = iceIcon.name {
-                lastCustomIceIcon = iceIcon
-            }
+            rememberLastIceIcon(iceIcon)
+        }
+    }
+
+    /// Remembers the given icon if it is a user-created icon, so that it stays
+    /// available in the Ice icon picker after the user switches to another icon.
+    private func rememberLastIceIcon(_ iceIcon: ControlItemImageSet) {
+        switch iceIcon.name {
+        case .custom:
+            lastCustomIceIcon = iceIcon
+        case .nerdFont:
+            lastNerdFontIceIcon = iceIcon
+        default:
+            break
         }
     }
 
@@ -130,9 +144,7 @@ final class GeneralSettingsManager: ObservableObject {
                 guard let self else {
                     return
                 }
-                if case .custom = iceIcon.name {
-                    lastCustomIceIcon = iceIcon
-                }
+                rememberLastIceIcon(iceIcon)
                 do {
                     let data = try encoder.encode(iceIcon)
                     Defaults.set(data, forKey: .iceIcon)
