@@ -184,7 +184,11 @@ enum NerdFont {
             return nil
         }
 
-        let scale = min(1, maxSize.width / baseBounds.width, maxSize.height / baseBounds.height)
+        // Leave a point of padding above and below, so anti-aliased edges of tall
+        // glyphs are not cut off by the image bounds.
+        let verticalPadding: CGFloat = 1
+        let maxGlyphHeight = maxSize.height - verticalPadding * 2
+        let scale = min(1, maxSize.width / baseBounds.width, maxGlyphHeight / baseBounds.height)
         guard
             let font = font(named: fontName, size: baseSize * scale),
             let bounds = glyphBounds(of: character, in: font)
@@ -192,17 +196,26 @@ enum NerdFont {
             return nil
         }
 
+        guard let glyph = cgGlyph(for: character, in: font) else {
+            return nil
+        }
+
         let imageSize = CGSize(width: ceil(bounds.width) + 2, height: maxSize.height)
-        let attributedString = NSAttributedString(
-            string: character,
-            attributes: [.font: font, .foregroundColor: NSColor.black]
-        )
         let image = NSImage(size: imageSize, flipped: false) { rect in
-            let origin = CGPoint(
+            guard let context = NSGraphicsContext.current?.cgContext else {
+                return false
+            }
+            // Draw the glyph at an explicit baseline position, so that its visible
+            // bounds are centered. (NSAttributedString.draw(at:) would treat the
+            // point as the corner of the line box, shifting the glyph up by the
+            // font's descent and clipping its top.)
+            var position = CGPoint(
                 x: (rect.width - bounds.width) / 2 - bounds.minX,
                 y: (rect.height - bounds.height) / 2 - bounds.minY
             )
-            attributedString.draw(at: origin)
+            var glyph = glyph
+            context.setFillColor(NSColor.black.cgColor)
+            CTFontDrawGlyphs(font as CTFont, &glyph, &position, 1, context)
             return true
         }
         image.isTemplate = true
@@ -212,14 +225,21 @@ enum NerdFont {
     /// Returns the visible bounds of a single-character string's glyph, relative to its
     /// baseline origin.
     private static func glyphBounds(of character: String, in font: NSFont) -> CGRect? {
-        let ctFont = font as CTFont
-        var units = Array(character.utf16)
-        var glyphs = [CGGlyph](repeating: 0, count: units.count)
-        guard CTFontGetGlyphsForCharacters(ctFont, &units, &glyphs, units.count) else {
+        guard var glyph = cgGlyph(for: character, in: font) else {
             return nil
         }
         var rect = CGRect.zero
-        CTFontGetBoundingRectsForGlyphs(ctFont, .horizontal, glyphs, &rect, 1)
+        CTFontGetBoundingRectsForGlyphs(font as CTFont, .horizontal, &glyph, &rect, 1)
         return rect
+    }
+
+    /// Returns the font's glyph for a single-character string.
+    private static func cgGlyph(for character: String, in font: NSFont) -> CGGlyph? {
+        var units = Array(character.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: units.count)
+        guard CTFontGetGlyphsForCharacters(font as CTFont, &units, &glyphs, units.count) else {
+            return nil
+        }
+        return glyphs[0]
     }
 }
