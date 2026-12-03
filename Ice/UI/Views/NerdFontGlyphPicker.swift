@@ -167,11 +167,8 @@ struct NerdFontGlyphPicker: View {
     /// The selected glyph, drawn as it will appear in the menu bar.
     @ViewBuilder
     private var selectedGlyphPreview: some View {
-        if
-            let selectedGlyph,
-            let image = NerdFont.image(character: selectedGlyph.character, fontName: fontName)
-        {
-            Image(nsImage: image)
+        if let selectedGlyph {
+            glyphPreviewContents(for: selectedGlyph)
                 .frame(width: 40, height: 24)
                 .background {
                     RoundedRectangle(cornerRadius: 6, style: .circular)
@@ -182,6 +179,19 @@ struct NerdFontGlyphPicker: View {
         } else {
             Text("No glyph selected")
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The image of a glyph, or a clear placeholder if the glyph has no visible ink.
+    ///
+    /// Glyphs such as `nf-cod-blank` are intentionally empty, so a selection that
+    /// draws nothing must still read as a selection rather than as nothing chosen.
+    @ViewBuilder
+    private func glyphPreviewContents(for glyph: NerdFont.Glyph) -> some View {
+        if let image = NerdFont.image(character: glyph.character, fontName: fontName) {
+            Image(nsImage: image)
+        } else {
+            Color.clear
         }
     }
 
