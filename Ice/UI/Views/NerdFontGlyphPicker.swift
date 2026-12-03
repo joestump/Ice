@@ -109,9 +109,6 @@ struct NerdFontGlyphPicker: View {
                     .foregroundStyle(.secondary)
             }
         }
-        Text("\(filteredGlyphs.count) of \(glyphs.count) glyphs from \(fontName)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 
     private func glyphCell(for glyph: NerdFont.Glyph) -> some View {
@@ -153,11 +150,7 @@ struct NerdFontGlyphPicker: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            Text(selectedGlyph.map { "\($0.name)  U+\($0.hexCode)" } ?? "No glyph selected")
-                .font(.callout.monospaced())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            selectedGlyphPreview
             Spacer()
             Button("Cancel", role: .cancel) {
                 dismiss()
@@ -168,6 +161,27 @@ struct NerdFontGlyphPicker: View {
             }
             .keyboardShortcut(.defaultAction)
             .disabled(hiddenCharacter == nil)
+        }
+    }
+
+    /// The selected glyph, drawn as it will appear in the menu bar.
+    @ViewBuilder
+    private var selectedGlyphPreview: some View {
+        if
+            let selectedGlyph,
+            let image = NerdFont.image(character: selectedGlyph.character, fontName: fontName)
+        {
+            Image(nsImage: image)
+                .frame(width: 40, height: 24)
+                .background {
+                    RoundedRectangle(cornerRadius: 6, style: .circular)
+                        .fill(.quinary)
+                }
+                .help("\(selectedGlyph.name)  U+\(selectedGlyph.hexCode)")
+                .accessibilityLabel(selectedGlyph.name)
+        } else {
+            Text("No glyph selected")
+                .foregroundStyle(.secondary)
         }
     }
 
