@@ -23,6 +23,9 @@ final class GeneralSettings: ObservableObject {
     /// The last user-selected custom Ice icon.
     @Published var lastCustomIceIcon: ControlItemImageSet?
 
+    /// The last user-selected Nerd Font Ice icon.
+    @Published var lastNerdFontIceIcon: ControlItemImageSet?
+
     /// A Boolean value that indicates whether custom Ice icons
     /// should be rendered as template images.
     @Published var customIceIconIsTemplate = false
@@ -111,9 +114,17 @@ final class GeneralSettings: ObservableObject {
             } catch {
                 Logger.serialization.error("Error decoding Ice icon: \(error, privacy: .public)")
             }
-            if case .custom = iceIcon.name {
-                lastCustomIceIcon = iceIcon
-            }
+            rememberLastIceIcon(iceIcon)
+        }
+    }
+
+    /// Remembers the given Ice icon as the last user-selected icon of
+    /// its kind, so it stays available in the icon picker.
+    private func rememberLastIceIcon(_ iceIcon: ControlItemImageSet) {
+        switch iceIcon.name {
+        case .custom: lastCustomIceIcon = iceIcon
+        case .nerdFont: lastNerdFontIceIcon = iceIcon
+        default: break
         }
     }
 
@@ -134,9 +145,7 @@ final class GeneralSettings: ObservableObject {
                 guard let self else {
                     return
                 }
-                if case .custom = iceIcon.name {
-                    lastCustomIceIcon = iceIcon
-                }
+                rememberLastIceIcon(iceIcon)
                 do {
                     let data = try encoder.encode(iceIcon)
                     Defaults.set(data, forKey: .iceIcon)
