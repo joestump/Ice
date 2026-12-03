@@ -122,8 +122,20 @@ final class MenuBarItemManager: ObservableObject {
     /// items is being moved.
     private var itemMoveCount = 0
 
+    /// The last mouse button state the event monitor saw.
+    ///
+    /// Cleared whenever the system reports no pressed buttons, since a mouse-up
+    /// consumed by a tracking loop in one of Ice's own windows never reaches
+    /// the monitor.
+    private var lastSeenMouseButtonDown = false
+
     /// A Boolean value that indicates whether a mouse button is down.
-    private var isMouseButtonDown = false
+    ///
+    /// Also asks the system directly, since the event monitor does not see
+    /// events consumed by a tracking loop inside Ice's own windows.
+    private var isMouseButtonDown: Bool {
+        lastSeenMouseButtonDown || NSEvent.pressedMouseButtons != 0
+    }
 
     /// Event type mask for tracking mouse events.
     private let mouseTrackingMask: NSEvent.EventTypeMask = [
@@ -198,11 +210,13 @@ final class MenuBarItemManager: ObservableObject {
             }
             .store(in: &c)
 
-        Publishers.Merge(
-            UniversalEventMonitor.publisher(for: mouseTrackingMask),
-            RunLoopLocalEventMonitor.publisher(for: mouseTrackingMask, mode: .eventTracking)
-        )
-        .removeDuplicates()
+        // Don't also observe with a RunLoopLocalEventMonitor in event tracking mode:
+        // it drains the event queue and reposts every event, which reorders the
+        // events a control's tracking loop is waiting for. With a Force Touch
+        // trackpad's steady stream of pressure events, buttons in Ice's own
+        // windows then never see the mouse-up and never fire. The pressed-button
+        // state that tracking was for is read from `NSEvent.pressedMouseButtons`.
+        UniversalEventMonitor.publisher(for: mouseTrackingMask)
         .sink { [weak self] event in
             guard let self else {
                 return
@@ -211,11 +225,12 @@ final class MenuBarItemManager: ObservableObject {
             case .mouseMoved:
                 lastMouseMoveStartDate = .now
             case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-                isMouseButtonDown = true
-            case .leftMouseUp, .rightMouseUp, .otherMouseUp:
-                isMouseButtonDown = false
+                lastSeenMouseButtonDown = true
             default:
                 break
+            }
+            if NSEvent.pressedMouseButtons == 0 {
+                lastSeenMouseButtonDown = false
             }
         }
         .store(in: &c)
