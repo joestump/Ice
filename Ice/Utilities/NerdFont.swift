@@ -161,18 +161,23 @@ enum NerdFont {
         return glyphs
     }
 
-    /// The maximum size of a glyph image drawn for the menu bar.
-    static let menuBarImageSize = CGSize(width: 22, height: 16)
-
-    /// Draws a glyph as a template image that fits inside the given size.
+    /// The size of the box that a glyph's visible bounds are scaled to fit in the menu bar.
     ///
-    /// The glyph is scaled down if needed so that its visible bounds fit, and centered
-    /// on its visible bounds rather than its typographic box, since Nerd Font icons
-    /// often sit off-center relative to the font's baseline and advance width.
+    /// Glyphs are scaled up or down to fill this box, so that icons from different sets
+    /// (whose natural sizes vary widely within a font) appear at the same size as the
+    /// system's own menu bar icons, which are about 13 points tall.
+    static let menuBarGlyphSize = CGSize(width: 20, height: 13)
+
+    /// Draws a glyph as a template image, scaled so that its visible bounds fill the
+    /// given size without exceeding it.
+    ///
+    /// The glyph is centered on its visible bounds rather than its typographic box,
+    /// since Nerd Font icons often sit off-center relative to the font's baseline and
+    /// advance width.
     static func image(
         character: String,
         fontName: String,
-        maxSize: CGSize = menuBarImageSize
+        glyphSize: CGSize = menuBarGlyphSize
     ) -> NSImage? {
         let baseSize: CGFloat = 16
         guard
@@ -184,11 +189,7 @@ enum NerdFont {
             return nil
         }
 
-        // Leave a point of padding above and below, so anti-aliased edges of tall
-        // glyphs are not cut off by the image bounds.
-        let verticalPadding: CGFloat = 1
-        let maxGlyphHeight = maxSize.height - verticalPadding * 2
-        let scale = min(1, maxSize.width / baseBounds.width, maxGlyphHeight / baseBounds.height)
+        let scale = min(glyphSize.width / baseBounds.width, glyphSize.height / baseBounds.height)
         guard
             let font = font(named: fontName, size: baseSize * scale),
             let bounds = glyphBounds(of: character, in: font)
@@ -200,7 +201,13 @@ enum NerdFont {
             return nil
         }
 
-        let imageSize = CGSize(width: ceil(bounds.width) + 2, height: maxSize.height)
+        // Leave a point of padding on every side, so anti-aliased edges are not cut
+        // off by the image bounds.
+        let padding: CGFloat = 1
+        let imageSize = CGSize(
+            width: ceil(bounds.width) + padding * 2,
+            height: ceil(glyphSize.height) + padding * 2
+        )
         let image = NSImage(size: imageSize, flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else {
                 return false
